@@ -79,6 +79,16 @@ return state</code></pre>
         </figure>
         <p>Step once to XOR in a block and once to mix. Which two bytes sit still during XOR? Do they stay still during the mix? Repeat for the next block: the first block isn’t waiting anywhere else, but it still affects what happens.</p>
         <div class="explorable" id="toy-sponge-demo" hidden></div>
+        <details>
+          <summary>What does “mix” do in this toy?</summary>
+          <p>Name the rate bytes <code>a, b</code> and the capacity bytes <code>c, d</code>. The assignments here are sequential; each one uses the values we have at that point. <code>rotl8</code> shifts the bits left and wraps the top bit around to the bottom.</p>
+          <pre class="pseudocode" tabindex="0" aria-label="Toy mixer pseudocode"><code>c ^= a
+d ^= b
+a ^= rotl8(d, 1)
+b ^= rotl8(c, 1)
+return [b, c, d, a]</code></pre>
+          <p>To reverse it, undo the shuffle, then undo each XOR in reverse order. That’s how something can be a permutation even though it does more than just move bytes around.</p>
+        </details>
         <p>There’s no need for a new operation to get bytes out. Read the rate after the last mix. Reading again without changing anything would repeat the same bytes. If we need another window’s worth, mix again rather than reading the hidden half. Try that last step in the toy.</p>
         <pre class="pseudocode" tabindex="0" aria-label="Sponge construction pseudocode"><code>state = all_zeroes(rate_size + capacity_size)
 for block in padded_blocks:         # each is one rate wide
@@ -159,7 +169,7 @@ return result</code></pre>
 
     return store_u64_le(A[0], A[1], A[2], A[3])</code></pre>
         <p><code>A[i]</code> means lane <code>(i mod 5, floor(i / 5))</code>. Both loading and storing put the first byte at the least significant end of its lane. Four lanes are already 32 bytes, so we don’t need a second squeeze.</p>
-        <p>Try <code>abc</code>. The first XOR gives lane <code>(0, 0)</code> the value <code>0000000001636261</code>. Follow it into the first round, then jump to round 24. The first byte of the digest is the <em>rightmost</em> byte of the first output lane. That’s a useful check that the diagram and pseudocode use the same byte order.</p>
+        <p>Try <code>abc</code>. The first XOR gives lane <code>(0, 0)</code> the value <code>0000000001636261</code>. Open <strong>Inspect the 25 lanes</strong> to follow it into the first round. Then use <strong>Show final output lanes</strong> to jump to round 24. The first byte of the digest is the <em>rightmost</em> byte of the first output lane. That’s a useful check that the diagram and pseudocode use the same byte order.</p>
         <div class="explorable" id="real-keccak-demo" hidden></div>
         <p>If you want to keep pulling on this thread, <a href="./keccak256.html">Inside Keccak-256</a> has a full byte view and every intermediate round. To compare the construction with its reference, see <a href="https://keccak.team/keccak_specs_summary.html">the Keccak team’s specification summary</a> and <a href="https://doi.org/10.6028/NIST.FIPS.202">FIPS 202</a>.</p>
       </section>
