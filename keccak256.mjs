@@ -71,6 +71,21 @@ for (let y = 0; y < 5; y += 1) {
 const byteHex = (byte) => byte.toString(16).padStart(2, '0');
 const laneHex = (lane) => lane.toString(16).padStart(16, '0');
 const bytesHex = (bytes) => Array.from(bytes, byteHex).join(' ');
+
+const firstToyByte = byId('toy-first');
+const toySteps = byId('toy-chain').querySelectorAll('code');
+function renderToyChain() {
+  let carry = 0;
+  [Number.parseInt(firstToyByte.value, 16), 0x62, 0x63].forEach((input, i) => {
+    const mixed = carry ^ input;
+    const rotated = ((mixed << 1) & 0xff) | (mixed >> 7);
+    toySteps[i].textContent = `${byteHex(carry)} XOR ${byteHex(input)} = ${byteHex(mixed)} → ${byteHex(rotated)}`;
+    carry = rotated;
+  });
+}
+firstToyByte.addEventListener('change', renderToyChain);
+renderToyChain();
+byId('toy-controls').hidden = false;
 let trace;
 
 function announce(id, text) {

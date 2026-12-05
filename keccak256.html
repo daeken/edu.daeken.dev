@@ -5,10 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Follow your own message through Keccak-256, from UTF-8 bytes to the final digest.">
   <title>Inside Keccak-256 · daeken.edu</title>
+  <meta name="theme-color" content="#171719">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="site.css">
   <script type="module" src="keccak256.mjs"></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header">
     <div class="shell header-inner">
       <a class="wordmark" href="./">daeken<span>.edu</span></a>
@@ -16,12 +19,12 @@
     </div>
   </header>
 
-  <main class="shell lesson">
+  <main id="main" class="shell lesson">
     <article>
       <header class="lesson-intro">
         <p class="eyebrow">An explorable essay</p>
         <h1>Inside Keccak-256</h1>
-        <p>A hash can take a novel or a single letter and give you exactly 32 bytes. It doesn’t get there by shrinking the whole thing at once. It takes a bite, stirs what it’s holding, and takes another bite.</p>
+        <p>Keccak-256 can take a novel or a single letter and give you exactly 32 bytes. It doesn’t get there by shrinking the whole thing at once. It takes a bite, stirs what it’s holding, and takes another bite.</p>
         <p><a href="#workbench">Follow a message through the hash ↓</a></p>
       </header>
 
@@ -30,12 +33,20 @@
         <p>Imagine reading a long message through a slot that fits only one block at a time. You can’t keep every block you’ve seen. But you can keep a running state: combine it with the next block, then carry only the new state forward.</p>
         <figure class="explorable">
           <figcaption><strong>A toy chain, not a real hash.</strong> Start at <code>00</code>. For each one-byte block, XOR it with the carried byte, then rotate the result left by one bit, wrapping the top bit around.</figcaption>
-          <ol class="chain-diagram">
+          <div class="control-row" id="toy-controls" hidden>
+            <label for="toy-first">First byte</label>
+            <select id="toy-first">
+              <option value="61">61 (a)</option>
+              <option value="41">41 (A)</option>
+              <option value="7a">7a (z)</option>
+            </select>
+          </div>
+          <ol class="chain-diagram" id="toy-chain" aria-label="Three compression steps">
             <li><code>00 XOR 61 = 61 → c2</code></li>
             <li><code>c2 XOR 62 = a0 → 41</code></li>
             <li><code>41 XOR 63 = 22 → 44</code></li>
           </ol>
-          <p>Notice how <code>c2</code> appears twice: it leaves the first step and enters the second. Change the first block, and even the unchanged second block has a different state to work with.</p>
+          <p>The number after each arrow is the starting point of the next step. Change the first byte and watch what happens to the later steps, even though their input bytes stay the same.</p>
         </figure>
         <p>That handoff is the idea behind <strong>Merkle–Damgård</strong>: pad the message (including its length), then run a compression function on each block together with the previous state. “Compression” here means the block and old state go in, but only a new state of the same size comes out. This is a construction, not another name for MD5. MD5 and SHA-256 (in the SHA-2 family) both use this style of chaining, with different compression functions.</p>
       </section>
@@ -61,7 +72,7 @@
         <div class="explorable" id="message-panel" hidden>
           <label for="message"><strong>Message</strong></label>
           <textarea id="message" rows="3" maxlength="500" spellcheck="false" aria-describedby="message-limit">abc</textarea>
-          <p id="message-limit">Text only, up to 500 UTF-16 code units (the browser’s length limit). The hash works on UTF-8 bytes.</p>
+          <p id="message-limit">Text only, up to 500 UTF-16 code units (the browser’s length limit). The hash works on UTF-8 bytes. Nothing you type is sent to a server.</p>
           <div class="control-row presets" aria-label="Example messages" role="group">
             <button type="button" data-example="empty">Empty</button>
             <button type="button" data-example="unicode">Unicode</button>
