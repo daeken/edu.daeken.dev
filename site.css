@@ -1,12 +1,15 @@
 :root {
   color-scheme: dark;
-  --bg: #15141b;
-  --surface: #201e29;
-  --raised: #282534;
-  --line: #3e394c;
-  --text: #f3effa;
-  --muted: #b5afc3;
-  --accent: #c8b4fa;
+  --bg: #171719;
+  --surface: #212123;
+  --raised: #2b2a2e;
+  --line: #414045;
+  --text: #f6f2f4;
+  --muted: #c0bac0;
+  --accent: #ffa9d2;
+  --accent-ink: #51273c;
+  --quiet-lane: #6d656a;
+  --control-border: #696269;
   --mint: #a5e6d0;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-family: system-ui, -apple-system, sans-serif;
@@ -56,12 +59,13 @@ a:hover { color: var(--text); }
 .feature h3 { margin: .28em 0 .25em; font-size: clamp(1.85rem, 4.8vw, 3rem); font-weight: 650; line-height: 1.12; letter-spacing: -.04em; }
 .feature-copy p:not(.eyebrow) { color: var(--muted); max-width: 43ch; margin: 0 0 1.4rem; }
 .feature-action { display: inline-flex; gap: .5rem; align-items: baseline; color: var(--accent); font-weight: 600; }
-.feature-visual { display: grid; justify-items: center; align-content: center; gap: 1rem; padding: 1.25rem; color: var(--accent); border-left: 1px solid var(--line); background: radial-gradient(ellipse at 50% 40%, #353047, #252231 78%); }
+.feature-visual { display: grid; justify-items: center; align-content: center; gap: 1rem; padding: 1.25rem; color: var(--accent); border-left: 1px solid var(--line); background: radial-gradient(ellipse at 50% 40%, #3d2c35, #29262a 78%); }
 .state-icon { width: 7.1rem; }
-.capacity-dot { fill: #615a73; }
+.capacity-dot { fill: var(--quiet-lane); }
+.rate-mark { stroke: var(--accent-ink); }
 .visual-label { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; color: var(--muted); font: .66rem/1.5 var(--mono); text-transform: uppercase; letter-spacing: .06em; }
 .visual-label i { display: inline-block; width: .52rem; height: .52rem; vertical-align: -.02em; background: var(--accent); border-radius: 2px; }
-.visual-label span + span i { background: #615a73; }
+.visual-label span + span i { background: var(--quiet-lane); }
 
 .lesson { padding-top: clamp(2.5rem, 6vw, 5rem); }
 .lesson h1 { max-width: 16ch; font-size: clamp(2.8rem, 7vw, 5.15rem); }
@@ -70,7 +74,7 @@ a:hover { color: var(--text); }
 .lesson p { max-width: 68ch; }
 .lesson section[id] { scroll-margin-top: 1.25rem; }
 .lesson code, .lesson samp, .lesson output { font-family: var(--mono); }
-.lesson button, .lesson select, .lesson textarea { font: inherit; color: var(--text); background: var(--raised); border: 1px solid #625a72; border-radius: .4rem; }
+.lesson button, .lesson select, .lesson textarea { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--control-border); border-radius: .4rem; }
 .lesson button, .lesson select { min-height: 2.65rem; padding: .35rem .7rem; }
 .lesson button, .lesson select, .lesson summary { cursor: pointer; }
 .lesson button:hover:not(:disabled), .lesson select:hover { border-color: var(--accent); }
