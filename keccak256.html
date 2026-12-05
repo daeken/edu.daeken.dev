@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Follow your own message through Keccak-256, from UTF-8 bytes to the final digest.">
+  <title>Inside Keccak-256 · daeken.edu</title>
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="keccak256.mjs"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./">daeken<span>.edu</span></a>
+      <a href="./">Home</a>
+    </div>
+  </header>
+
+  <main class="shell lesson">
+    <article>
+      <header class="lesson-intro">
+        <p class="eyebrow">An explorable essay</p>
+        <h1>Inside Keccak-256</h1>
+        <p>A hash can take a novel or a single letter and give you exactly 32 bytes. It doesn’t get there by shrinking the whole thing at once. It takes a bite, stirs what it’s holding, and takes another bite.</p>
+        <p><a href="#workbench">Follow a message through the hash ↓</a></p>
+      </header>
+
+      <section class="lesson-section" aria-labelledby="chaining-title">
+        <h2 id="chaining-title">What carries over?</h2>
+        <p>Imagine reading a long message through a slot that fits only one block at a time. You can’t keep every block you’ve seen. But you can keep a running state: combine it with the next block, then carry only the new state forward.</p>
+        <figure class="explorable">
+          <figcaption><strong>A toy chain, not a real hash.</strong> Start at <code>00</code>. For each one-byte block, XOR it with the carried byte, then rotate the result left by one bit, wrapping the top bit around.</figcaption>
+          <ol class="chain-diagram">
+            <li><code>00 XOR 61 = 61 → c2</code></li>
+            <li><code>c2 XOR 62 = a0 → 41</code></li>
+            <li><code>41 XOR 63 = 22 → 44</code></li>
+          </ol>
+          <p>Notice how <code>c2</code> appears twice: it leaves the first step and enters the second. Change the first block, and even the unchanged second block has a different state to work with.</p>
+        </figure>
+        <p>That handoff is the idea behind <strong>Merkle–Damgård</strong>: pad the message (including its length), then run a compression function on each block together with the previous state. “Compression” here means the block and old state go in, but only a new state of the same size comes out. This is a construction, not another name for MD5. MD5 and SHA-256 (in the SHA-2 family) both use this style of chaining, with different compression functions.</p>
+      </section>
+
+      <section class="lesson-section" aria-labelledby="sponge-title">
+        <h2 id="sponge-title">One state, one window</h2>
+        <p>Keccak uses a different construction: a <strong>sponge</strong>. The state is still carried forward, but now there’s a window where bytes can go in or come out. Instead of a compression function, Keccak applies a permutation to the whole state, including the part behind the window.</p>
+        <figure class="explorable sponge-diagram">
+          <figcaption><strong>Keccak-256’s 200-byte state</strong></figcaption>
+          <div class="sponge-state">
+            <p class="sponge-rate"><strong>Rate · 136 bytes</strong><br>The input and output window</p>
+            <p class="sponge-capacity"><strong>Capacity · 64 bytes</strong><br>Never read or written directly by the sponge interface</p>
+          </div>
+        </figure>
+        <p><strong>Absorb:</strong> start with all zeros. XOR a block into the rate (flip a state bit wherever the block has a 1), then permute all 200 bytes. The capacity doesn’t take any input bytes directly, but it changes as the permutation mixes the two parts. For the next block, XOR into the rate of that <em>already mixed</em> state.</p>
+        <p><strong>Squeeze:</strong> once every block has been absorbed and mixed, read from the rate. A sponge that needs more output can permute again and read another window. Keccak-256 needs just 32 of the 136 available bytes, so it stops at the first read.</p>
+      </section>
+
+      <section class="lesson-section" id="workbench" aria-labelledby="workbench-title">
+        <h2 id="workbench-title">Follow the real bytes</h2>
+        <p>Use the same message all the way down. Try <em>One byte left</em> to make the two padding bits share a byte, or <em>Two blocks</em> to see what carries over.</p>
+        <noscript><p>The live views below require JavaScript. The surrounding essay still describes each stage.</p></noscript>
+        <div class="explorable" id="message-panel" hidden>
+          <label for="message"><strong>Message</strong></label>
+          <textarea id="message" rows="3" maxlength="500" spellcheck="false" aria-describedby="message-limit">abc</textarea>
+          <p id="message-limit">Text only, up to 500 UTF-16 code units (the browser’s length limit). The hash works on UTF-8 bytes.</p>
+          <div class="control-row presets" aria-label="Example messages" role="group">
+            <button type="button" data-example="empty">Empty</button>
+            <button type="button" data-example="unicode">Unicode</button>
+            <button type="button" data-example="one-left">One byte left</button>
+            <button type="button" data-example="two-blocks">Two blocks</button>
+          </div>
+          <p id="message-size" role="status"></p>
+        </div>
+
+        <h3>Fit the message to the window</h3>
+        <p>The browser encodes the text as UTF-8 before hashing it. The <code>a</code> in <code>abc</code> takes one byte (<code>61</code>); <code>é</code> takes two (<code>c3 a9</code>). Every block going into the sponge must be exactly 136 bytes, even if the message is empty.</p>
+        <p>For byte-aligned messages, original Keccak’s padding starts with <code>0x01</code> just after the message and sets the <code>0x80</code> bit at the end of the last block. Bytes in between are zero. If only one slot is free, both bits land there: <code>0x81</code>. If none is free, padding gets a block of its own.</p>
+        <div class="explorable" id="block-panel" hidden>
+          <div class="control-row">
+            <label for="block"><strong>Inspect block</strong></label>
+            <select id="block"></select>
+          </div>
+          <p id="block-summary" role="status"></p>
+          <p><code class="byte-preview" id="byte-preview"></code></p>
+          <details>
+            <summary>Show all 136 bytes of this block</summary>
+            <p>Read left to right in each group of eight. Each group is one lane, in state order. Byte positions in the summary count from 1.</p>
+            <ol class="byte-grid" id="block-bytes" aria-label="Block bytes in lane order"></ol>
+          </details>
+        </div>
+
+        <h3>Stir the whole state</h3>
+        <p>The 200 bytes are laid out as a 5×5 grid of <strong>lanes</strong>, each a 64-bit word. The first 17 lanes are the rate; the remaining eight are the capacity. Read across each row, starting at the top. Within a lane, the first byte goes in the least significant position: the bytes <code>61 62 63 01 00 00 00 00</code> make the hex number <code>0000000001636261</code>.</p>
+        <p>After the block is XORed in, <strong>Keccak-f[1600]</strong> permutes all 25 lanes through 24 rounds. Each round has the same five moves, with a different round constant at the end: <strong>θ</strong> mixes in neighboring columns’ parities, <strong>ρ</strong> rotates the bits within each lane, <strong>π</strong> moves the lanes around, <strong>χ</strong> mixes each row nonlinearly, and <strong>ι</strong> XORs a round constant into lane <code>(0, 0)</code>.</p>
+        <div class="explorable" id="state-panel" hidden>
+          <h4 id="state-heading" tabindex="-1">State for the selected block</h4>
+          <div class="control-row">
+            <label for="snapshot"><strong>Snapshot</strong></label>
+            <select id="snapshot" aria-describedby="stage-help"></select>
+            <button id="previous-stage" type="button">Previous snapshot</button>
+            <button id="next-stage" type="button">Next snapshot</button>
+          </div>
+          <p id="stage-help">Start with the incoming state, watch this block get XORed in, then step through round 1 and the remaining rounds. Each value is a 64-bit hex number.</p>
+          <p id="snapshot-status" role="status"></p>
+          <div class="table-scroll" role="region" aria-label="Lane grid, scroll horizontally if needed" tabindex="0">
+            <table class="lane-table" id="lane-table"></table>
+          </div>
+        </div>
+
+        <h3>Read the first 32 bytes</h3>
+        <p>Take lanes <code>(0, 0)</code> through <code>(3, 0)</code> from the last round of the last block. Read each lane least-significant byte first, in the same byte order used to absorb. Put those four groups together and you have the digest.</p>
+        <div class="explorable" id="digest-panel" hidden>
+          <p><strong>Keccak-256 digest</strong><br><code class="digest" id="digest"></code></p>
+          <ul class="squeeze-lanes" id="squeeze-lanes" aria-label="Output bytes grouped by lane"></ul>
+          <button type="button" id="show-final-state">Inspect the final state</button>
+        </div>
+      </section>
+
+      <section class="lesson-section" aria-labelledby="name-title">
+        <h2 id="name-title">Why not call it SHA3-256?</h2>
+        <p>Keccak won NIST’s SHA-3 competition in 2012. FIPS 202 later standardized SHA3-256 with the same permutation, rate, capacity, and output length, but with a different domain suffix. In a byte-oriented implementation, SHA3-256 puts <code>0x06</code> where the original Keccak-256 on this page puts <code>0x01</code>. Both set the final <code>0x80</code> bit. The very first change to the padded input sends the state down a different path, so the names aren’t interchangeable.</p>
+        <p>Further reading: <a href="https://keccak.team/sponge_duplex.html">The Keccak team’s sponge description</a> and <a href="https://doi.org/10.6028/NIST.FIPS.202">NIST FIPS 202</a>.</p>
+      </section>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner"><a href="./">daeken.edu</a></div>
+  </footer>
+</body>
+</html>
