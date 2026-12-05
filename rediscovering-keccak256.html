@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Build up Keccak-256 from the fingerprint problem, one design choice and experiment at a time.">
+  <meta name="theme-color" content="#171719">
+  <title>Rediscovering Keccak-256 · daeken.edu</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./rediscovering-keccak256.mjs"></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./">daeken<span>.edu</span></a>
+      <a href="./#contents">Contents</a>
+    </div>
+  </header>
+  <main id="main" class="shell lesson rediscovery">
+    <article>
+      <header class="lesson-intro">
+        <p class="eyebrow">A trail of experiments</p>
+        <h1>Rediscovering Keccak-256</h1>
+        <p>Suppose you need to tell whether two files are the same without keeping both around. You get to keep a short fingerprint and one small piece of working memory. What do you put in that memory? What do you do when the next bytes come in?</p>
+        <p>Let’s try a few answers and keep the parts that work. This isn’t how Keccak was historically invented; it’s a route to seeing why its pieces fit together.</p>
+        <nav aria-label="On this page" class="discovery-nav">
+          <a href="#fingerprint">The fingerprint</a>
+          <a href="#chain">The chain</a>
+          <a href="#sponge">The sponge</a>
+          <a href="#mixer">The mixer</a>
+          <a href="#keccak">Put it together</a>
+        </nav>
+      </header>
+
+      <section id="fingerprint" class="lesson-section" aria-labelledby="fingerprint-title">
+        <p class="eyebrow">01 / Notice a change</p>
+        <h2 id="fingerprint-title">A fingerprint the size of a byte</h2>
+        <p>Say we send a byte over a noisy link. Sending a second copy would work, but can we send a short check that doesn’t grow with the message? A cyclic redundancy check (CRC) is a kind of binary long division: the divisor is a fixed bit pattern, and where long division would subtract, this one XORs. Keep the remainder and throw away the quotient. You can update that remainder as bits arrive.</p>
+        <p>Here’s CRC-8 with one byte to start. Flip a bit <em>after</em> the sender records the check. The receiver recomputes it from what arrived. Compare the two remainders.</p>
+        <div class="explorable" id="crc-demo" hidden></div>
+        <noscript><p>The interactive experiments need JavaScript. You can still follow the diagrams and pseudocode.</p></noscript>
+        <p>We got two useful ideas: a fixed-size result and a small state that carries forward. But the knob we just turned simulates an accident, not someone choosing a replacement. A CRC’s XOR arithmetic is linear, so it’s not designed to make matching checks hard to construct. Also, if someone can replace both the message and the expected fingerprint, even a cryptographic hash alone doesn’t authenticate it; we need a trusted fingerprint or something like a signature.</p>
+        <p>Any fixed-size fingerprint has collisions: more possible files than possible answers. For a cryptographic hash, the goal is to make finding collisions or a replacement for a given file computationally hard, not impossible in principle.</p>
+      </section>
+
+      <section id="chain" class="lesson-section" aria-labelledby="chain-title">
+        <p class="eyebrow">02 / Carry something forward</p>
+        <h2 id="chain-title">Don’t start each block from scratch</h2>
+        <p>What if we hash each chunk on its own? Keeping a list of the results would make our fingerprint grow with the file. Keeping only the last result would forget every earlier chunk. Let the previous result be an input instead. Now every block can affect the next step, but we still only need room for one block and one state.</p>
+        <figure class="explorable">
+          <figcaption>Follow the carried state, not the message bytes. Each arrow takes it into another call.</figcaption>
+          <ol class="discovery-flow" role="list">
+            <li><strong>Start</strong><code>initial state</code></li>
+            <li><strong>First block</strong><code>F(state, block₁)</code></li>
+            <li><strong>Second block</strong><code>F(state, block₂)</code></li>
+            <li><strong>Finish</strong><code>final state</code></li>
+          </ol>
+          <pre class="pseudocode" tabindex="0" aria-label="Block chaining pseudocode"><code>state = initial_state
+for block in pad_with_length(message):
+    state = compress(state, block)
+return state</code></pre>
+        </figure>
+        <p>This is the shape of <strong>Merkle–Damgård</strong> hashing. MD4 and MD5 used it; SHA-256, from the SHA-2 family, uses the same general construction with a different compression function. “Compression” here isn’t ZIP: the input is a state <em>plus</em> a block, and the output is just one new state. The construction is worth keeping in mind even though MD4 and MD5 are no longer safe choices where collision resistance matters.</p>
+        <p>We’ll keep the idea that the last state feeds the next block. But let’s try a different division of labor: a small operation to let bytes in, and a mixer that only knows about the state.</p>
+      </section>
+
+      <section id="sponge" class="lesson-section" aria-labelledby="sponge-title">
+        <p class="eyebrow">03 / Give the state a window</p>
+        <h2 id="sponge-title">Mix more than you can see</h2>
+        <p>Instead of giving the mixer a separate input block, line the block up with the front of the state and XOR it in. That leaves the rest untouched—for now. Then mix the <em>whole</em> state. On the way out, read only from the front. The part we touch directly is the <strong>rate</strong>; the rest is the <strong>capacity</strong>.</p>
+        <figure class="explorable sponge-diagram">
+          <figcaption>The four-byte toy below gives both regions the same size. Keccak-256 uses a 136-byte rate and a 64-byte capacity.</figcaption>
+          <div class="sponge-state discovery-window">
+            <p class="sponge-rate"><strong>Rate</strong><br>XOR in here. Read out here.</p>
+            <p class="sponge-capacity"><strong>Capacity</strong><br>Only the mixer touches these bytes.</p>
+          </div>
+        </figure>
+        <p>Step once to XOR in a block and once to mix. Which two bytes sit still during XOR? Do they stay still during the mix? Repeat for the next block: the first block isn’t waiting anywhere else, but it still affects what happens.</p>
+        <div class="explorable" id="toy-sponge-demo" hidden></div>
+        <p>There’s no need for a new operation to get bytes out. Read the rate after the last mix. Reading again without changing anything would repeat the same bytes. If we need another window’s worth, mix again rather than reading the hidden half. Try that last step in the toy.</p>
+        <pre class="pseudocode" tabindex="0" aria-label="Sponge construction pseudocode"><code>state = all_zeroes(rate_size + capacity_size)
+for block in padded_blocks:         # each is one rate wide
+    state.rate ^= block
+    state = permute(state)          # mixes rate AND capacity
+
+result = read(state.rate, up_to = desired_length)
+while length(result) &lt; desired_length:
+    state = permute(state)
+    result += read(state.rate, up_to = remaining_length)
+return result</code></pre>
+        <p>That’s the <strong>sponge construction</strong>: absorb blocks, then squeeze bytes. A permutation is a reversible rearrangement of the set of possible states. The hash as a whole isn’t reversible: we don’t publish the whole state or even the whole rate. The toy shows the wiring, not security; its state is tiny and its mixer is deliberately simple.</p>
+      </section>
+
+      <section id="mixer" class="lesson-section" aria-labelledby="mixer-title">
+        <p class="eyebrow">04 / Build the mixer</p>
+        <h2 id="mixer-title">Get a bit out of its own neighborhood</h2>
+        <p>We could shuffle the bytes, but then each output byte would still come from just one input byte. We could XOR nearby words, but if we only use XORs, rotations and rearrangements, changes still propagate by linear rules. We need to move information across the grid <em>and</em> make the effect of a change depend on what else is there.</p>
+        <p>Keccak-f[1600] lays out 1,600 bits as 25 words of 64 bits, called <strong>lanes</strong>, in a 5×5 grid. It repeats five moves. You can see the effect of each one in the real state below.</p>
+        <ol class="round-moves" role="list">
+          <li><strong>θ · Across columns</strong><span>XOR each column down to a parity word. Use the neighboring columns’ parities to influence every lane of the current column.</span></li>
+          <li><strong>ρ · Within a lane</strong><span>Rotate bits by an offset tied to the lane’s position, so bits don’t stay lined up in the same positions.</span></li>
+          <li><strong>π · Across the grid</strong><span>Move entire lanes to new coordinates. For example, <code>(1, 0)</code> goes to <code>(0, 2)</code>; the word itself doesn’t change in this move.</span></li>
+          <li><strong>χ · Across a row</strong><span>Use a bit from one neighbor to decide whether another neighbor flips a bit here. The AND makes this step nonlinear.</span></li>
+          <li><strong>ι · Break symmetry</strong><span>XOR a round-specific constant into <code>(0, 0)</code>. The other four moves alone would keep an all-zero state at zero.</span></li>
+        </ol>
+        <details>
+          <summary>Exact round pseudocode and tables</summary>
+          <p>Indices <code>x</code> and <code>y</code> wrap modulo 5. Every value is a 64-bit word; <code>~</code> flips exactly those 64 bits. Assignments over a grid are simultaneous: don’t overwrite a neighbor while you still need it.</p>
+          <pre class="pseudocode" tabindex="0" aria-label="Keccak-f[1600] round pseudocode"><code>for rc in round_constants:               # 24 rounds
+    C[x] = A[x,0] ^ A[x,1] ^ A[x,2] ^ A[x,3] ^ A[x,4]
+    D[x] = C[x-1] ^ rotl64(C[x+1], 1)
+    T[x,y] = A[x,y] ^ D[x]                 # θ
+    R[x,y] = rotl64(T[x,y], offset[y][x])  # ρ
+    B[y, 2*x + 3*y] = R[x,y]               # π
+    A[x,y] = B[x,y] ^ (~B[x+1,y] &amp; B[x+2,y]) # χ
+    A[0,0] ^= rc                          # ι</code></pre>
+          <p>Rotation offsets in decimal, one row per <code>y</code>:</p>
+          <pre class="pseudocode" tabindex="0" aria-label="Rotation offsets"><code> 0   1  62  28  27
+36  44   6  55  20
+ 3  10  43  25  39
+41  45  15  21   8
+18   2  61  56  14</code></pre>
+          <p>Round constants in hex, read left to right, top to bottom:</p>
+          <pre class="pseudocode" tabindex="0" aria-label="Round constants"><code>0000000000000001  0000000000008082
+800000000000808a  8000000080008000
+000000000000808b  0000000080000001
+8000000080008081  8000000000008009
+000000000000008a  0000000000000088
+0000000080008009  000000008000000a
+000000008000808b  800000000000008b
+8000000000008089  8000000000008003
+8000000000008002  8000000000000080
+000000000000800a  800000008000000a
+8000000080008081  8000000000008080
+0000000080000001  8000000080008008</code></pre>
+        </details>
+        <p>The motivations get us to the right kinds of operations. They don’t magically derive these exact offsets, constants, or number of rounds; those are parameters of the published design.</p>
+      </section>
+
+      <section id="keccak" class="lesson-section" aria-labelledby="keccak-title">
+        <p class="eyebrow">05 / Assemble it</p>
+        <h2 id="keccak-title">From a message to Keccak-256</h2>
+        <p>One loose end: our sponge takes whole blocks, and a message can stop anywhere. Just filling with zeros would make a message and the same message with an extra zero byte look alike. Put a marker right after the data, then another at the end of the last block. Reserve space for those markers even if the data fits exactly.</p>
+        <p>For byte-aligned input, original Keccak starts that padding with <code>01</code>, uses zeros as needed, and sets the <code>80</code> bit in the last byte. When only one slot is left, the two markers share it (<code>81</code>). SHA3-256 uses the same permutation and dimensions but starts with <code>06</code> instead.</p>
+        <pre class="pseudocode" tabindex="0" aria-label="Complete Keccak-256 pseudocode"><code>function keccak256(message_bytes):
+    padded = copy(message_bytes)
+    padded.append(0x01)
+    while length(padded) % 136 != 0:
+        padded.append(0x00)
+    padded[last] |= 0x80
+
+    A = 25 zero lanes                    # 200 bytes
+    for block in split_every(padded, 136):
+        for i = 0 … 16:                  # 136-byte rate
+            A[i] ^= load_u64_le(block, offset = 8*i)
+        A = keccak_f_1600(A)              # all 25 lanes, 24 rounds
+
+    return store_u64_le(A[0], A[1], A[2], A[3])</code></pre>
+        <p><code>A[i]</code> means lane <code>(i mod 5, floor(i / 5))</code>. Both loading and storing put the first byte at the least significant end of its lane. Four lanes are already 32 bytes, so we don’t need a second squeeze.</p>
+        <p>Try <code>abc</code>. The first XOR gives lane <code>(0, 0)</code> the value <code>0000000001636261</code>. Follow it into the first round, then jump to round 24. The first byte of the digest is the <em>rightmost</em> byte of the first output lane. That’s a useful check that the diagram and pseudocode use the same byte order.</p>
+        <div class="explorable" id="real-keccak-demo" hidden></div>
+        <p>If you want to keep pulling on this thread, <a href="./keccak256.html">Inside Keccak-256</a> has a full byte view and every intermediate round. To compare the construction with its reference, see <a href="https://keccak.team/keccak_specs_summary.html">the Keccak team’s specification summary</a> and <a href="https://doi.org/10.6028/NIST.FIPS.202">FIPS 202</a>.</p>
+      </section>
+    </article>
+  </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner"><a href="./">daeken.edu</a></div>
+  </footer>
+</body>
+</html>
