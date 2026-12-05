@@ -3,12 +3,69 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>edu.daeken.dev</title>
+  <meta name="description" content="A collection of interactive explainers. Start with a hands-on walkthrough of Keccak-256.">
+  <meta name="theme-color" content="#15141b">
+  <title>edu.daeken.dev — Interactive explainers</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./site.css">
 </head>
 <body>
-  <main>
-    <h1>edu.daeken.dev</h1>
-    <p>An open educational project. More to come!</p>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="wordmark" href="./" aria-current="page">daeken<span>.edu</span></a>
+      <a class="header-link" href="#contents">Contents</a>
+    </div>
+  </header>
+  <main id="main" class="shell home">
+    <section class="home-intro" aria-labelledby="home-title">
+      <p class="eyebrow"><span class="signal" aria-hidden="true"></span> Interactive explainers</p>
+      <h1 id="home-title">How things <em>work.</em></h1>
+      <p class="lede">A collection of things you can take apart in your browser. Read at your own pace, change the inputs, and see what happens.</p>
+    </section>
+    <section id="contents" class="contents" aria-labelledby="contents-heading">
+      <div class="contents-heading">
+        <h2 id="contents-heading">Contents</h2>
+        <span aria-hidden="true">01</span>
+      </div>
+      <ol class="contents-list" role="list">
+        <li>
+          <a class="feature" href="./keccak256.html" aria-labelledby="feature-title feature-action">
+            <div class="feature-copy">
+              <p class="eyebrow">01 / Cryptography</p>
+              <h3 id="feature-title">Inside Keccak-256</h3>
+              <p>Start with the block chains of older hash functions, then follow the bytes into a sponge and out again as a real digest.</p>
+              <span id="feature-action" class="feature-action">Explore the walkthrough <span aria-hidden="true">↗</span></span>
+            </div>
+            <div class="feature-visual" aria-hidden="true">
+              <svg viewBox="0 0 110 110" class="state-icon" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <pattern id="capacity-lanes" width="22" height="22" patternUnits="userSpaceOnUse">
+                    <rect x="1" y="1" width="19" height="19" rx="3" class="capacity-dot"/>
+                  </pattern>
+                  <pattern id="rate-lanes" width="22" height="22" patternUnits="userSpaceOnUse">
+                    <rect x="1" y="1" width="19" height="19" rx="3" fill="currentColor"/>
+                  </pattern>
+                  <clipPath id="rate-preview"><path d="M0 0H110V66H44V88H0Z"/></clipPath>
+                </defs>
+                <rect width="110" height="110" fill="url(#capacity-lanes)"/>
+                <g clip-path="url(#rate-preview)">
+                  <rect width="110" height="110" fill="url(#rate-lanes)"/>
+                  <path d="M4 9h12M4 13h12" stroke="#332c48" stroke-width="1"/>
+                </g>
+              </svg>
+              <div class="visual-label"><span><i></i> Rate</span><span><i></i> Capacity</span></div>
+            </div>
+          </a>
+        </li>
+      </ol>
+    </section>
   </main>
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <span>edu.daeken.dev</span>
+      <a href="https://github.com/daeken/edu.daeken.dev">Source on GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </footer>
 </body>
 </html>
