@@ -24,13 +24,21 @@
       <header class="lesson-intro">
         <p class="eyebrow">An explorable essay</p>
         <h1>Inside Keccak-256</h1>
-        <p>Keccak-256 can take a novel or a single letter and give you exactly 32 bytes. It doesn’t get there by shrinking the whole thing at once. It takes a bite, stirs what it’s holding, and takes another bite.</p>
+        <p>Let’s start with the hash as a black box. Put in <code>abc</code>, then capitalize just the first letter. Both answers are 32 bytes long, and there’s no obvious spot in the answer that corresponds to the byte we changed. So where did that one change go?</p>
+        <div class="explorable" id="digest-probe" hidden>
+          <div class="control-row">
+            <label for="probe-message">Message</label>
+            <select id="probe-message"><option>abc</option><option>Abc</option><option value="">Empty</option></select>
+          </div>
+          <output class="digest" id="probe-digest" for="probe-message"></output>
+        </div>
+        <p>A digest alone won’t tell us how it was made. So we’ll look at the bytes in between, starting with a much smaller machine where we can follow a change by eye.</p>
         <p><a href="#workbench">Follow a message through the hash ↓</a></p>
       </header>
 
       <section class="lesson-section" aria-labelledby="chaining-title">
         <h2 id="chaining-title">What carries over?</h2>
-        <p>Imagine reading a long message through a slot that fits only one block at a time. You can’t keep every block you’ve seen. But you can keep a running state: combine it with the next block, then carry only the new state forward.</p>
+        <p>Here’s a first guess for hashing a message in chunks: mix each chunk on its own. But then a change in the first chunk has no way to reach the second chunk’s calculation. What if every chunk gets one extra input: the result from the chunk before it?</p>
         <figure class="explorable">
           <figcaption><strong>A toy chain, not a real hash.</strong> Start at <code>00</code>. For each one-byte block, XOR it with the carried byte, then rotate the result left by one bit, wrapping the top bit around.</figcaption>
           <div class="control-row" id="toy-controls" hidden>
@@ -46,14 +54,15 @@
             <li><code>c2 XOR 62 = a0 → 41</code></li>
             <li><code>41 XOR 63 = 22 → 44</code></li>
           </ol>
-          <p>The number after each arrow is the starting point of the next step. Change the first byte and watch what happens to the later steps, even though their input bytes stay the same.</p>
+          <p>Try <code>A</code> instead of <code>a</code>. The second input is still <code>62</code>, but look just to its left: the value arriving from step one has changed. The third step inherits that change too. We didn’t have to keep the original first byte around for it to matter at the end.</p>
         </figure>
         <p>That handoff is the idea behind <strong>Merkle–Damgård</strong>: pad the message (including its length), then run a compression function on each block together with the previous state. “Compression” here means the block and old state go in, but only a new state of the same size comes out. This is a construction, not another name for MD5. MD5 and SHA-256 (in the SHA-2 family) both use this style of chaining, with different compression functions.</p>
       </section>
 
       <section class="lesson-section" aria-labelledby="sponge-title">
         <h2 id="sponge-title">One state, one window</h2>
-        <p>Keccak uses a different construction: a <strong>sponge</strong>. The state is still carried forward, but now there’s a window where bytes can go in or come out. Instead of a compression function, Keccak applies a permutation to the whole state, including the part behind the window.</p>
+        <p>Can we keep the handoff without a function that takes a block and a state as separate inputs? Try laying the block over part of the state and flipping bits wherever the block has a 1. Then the mixer only needs one input: the state itself. It returns a state of the same size, but mixed. That’s a <strong>permutation</strong>, rather than a compression function.</p>
+        <p>Here’s the split Keccak-256 uses. The same window is used to put bytes in and read bytes out. The rest of the state never touches either directly, but the mixer can reach all of it. This arrangement is called a <strong>sponge</strong>. Keep an eye on that back part when we get to the real state: it should sit still when we put bytes in, then change once we mix.</p>
         <figure class="explorable sponge-diagram">
           <figcaption><strong>Keccak-256’s 200-byte state</strong></figcaption>
           <div class="sponge-state">
@@ -61,13 +70,12 @@
             <p class="sponge-capacity"><strong>Capacity · 64 bytes</strong><br>Never read or written directly by the sponge interface</p>
           </div>
         </figure>
-        <p><strong>Absorb:</strong> start with all zeros. XOR a block into the rate (flip a state bit wherever the block has a 1), then permute all 200 bytes. The capacity doesn’t take any input bytes directly, but it changes as the permutation mixes the two parts. For the next block, XOR into the rate of that <em>already mixed</em> state.</p>
-        <p><strong>Squeeze:</strong> once every block has been absorbed and mixed, read from the rate. A sponge that needs more output can permute again and read another window. Keccak-256 needs just 32 of the 136 available bytes, so it stops at the first read.</p>
+        <p>That gives us a concrete place to poke at it. If the window is 136 bytes wide, what happens when the message is exactly that long?</p>
       </section>
 
       <section class="lesson-section" id="workbench" aria-labelledby="workbench-title">
         <h2 id="workbench-title">Follow the real bytes</h2>
-        <p>Use the same message all the way down. Try <em>One byte left</em> to make the two padding bits share a byte, or <em>Two blocks</em> to see what carries over.</p>
+        <p>Let’s change one thing at a time. The three boundary presets below are all lowercase <code>a</code> repeated; only the length changes. The same message feeds every view down the page.</p>
         <noscript><p>The live views below require JavaScript. The surrounding essay still describes each stage.</p></noscript>
         <div class="explorable" id="message-panel" hidden>
           <label for="message"><strong>Message</strong></label>
@@ -76,15 +84,15 @@
           <div class="control-row presets" aria-label="Example messages" role="group">
             <button type="button" data-example="empty">Empty</button>
             <button type="button" data-example="unicode">Unicode</button>
-            <button type="button" data-example="one-left">One byte left</button>
-            <button type="button" data-example="two-blocks">Two blocks</button>
+            <button type="button" data-example="one-left">135 bytes</button>
+            <button type="button" data-example="full">136 bytes</button>
+            <button type="button" data-example="one-over">137 bytes</button>
           </div>
           <p id="message-size" role="status"></p>
         </div>
 
-        <h3>Fit the message to the window</h3>
-        <p>The browser encodes the text as UTF-8 before hashing it. The <code>a</code> in <code>abc</code> takes one byte (<code>61</code>); <code>é</code> takes two (<code>c3 a9</code>). Every block going into the sponge must be exactly 136 bytes, even if the message is empty.</p>
-        <p>For byte-aligned messages, original Keccak’s padding starts with <code>0x01</code> just after the message and sets the <code>0x80</code> bit at the end of the last block. Bytes in between are zero. If only one slot is free, both bits land there: <code>0x81</code>. If none is free, padding gets a block of its own.</p>
+        <h3>The block that shouldn’t be there</h3>
+        <p>Start with <strong>135 bytes</strong>. The preview ends in <code>61 61 81</code>. Maybe <code>81</code> is a filler byte for the one empty slot. If so, <strong>136 bytes</strong> should fit perfectly and need no filler at all. Try it. There are <em>two</em> blocks. Select the second one: the message already ended, so what’s in there?</p>
         <div class="explorable" id="block-panel" hidden>
           <div class="control-row">
             <label for="block"><strong>Inspect block</strong></label>
@@ -99,9 +107,17 @@
           </details>
         </div>
 
-        <h3>Stir the whole state</h3>
+        <p>The second block starts with <code>01</code> and ends with <code>80</code>. What if those are the two bits we saw together in <code>81</code>? At <strong>137 bytes</strong>, that guess predicts that block two will start <code>61 01</code>, but still end with <code>80</code>. Check the preview again.</p>
+        <details>
+          <summary>The padding rule we just found</summary>
+          <p>For byte-aligned text, original Keccak puts <code>01</code> right after the message and sets the high bit (<code>80</code>) in the very last slot of the last block. The bytes in between are zero. If both bits use the same slot, you get <code>81</code>; if there’s no slot left, you get a whole extra block. Padding marks the end of the message; it doesn’t just fill space.</p>
+          <p>Count bytes, not characters. Try <strong>Unicode</strong>: the <code>é</code> alone takes two UTF-8 bytes (<code>c3 a9</code>), even though it looks like one letter.</p>
+        </details>
+
+        <h3>Watch the part we never wrote to</h3>
         <p>The 200 bytes are laid out as a 5×5 grid of <strong>lanes</strong>, each a 64-bit word. The first 17 lanes are the rate; the remaining eight are the capacity. Read across each row, starting at the top. Within a lane, the first byte goes in the least significant position: the bytes <code>61 62 63 01 00 00 00 00</code> make the hex number <code>0000000001636261</code>.</p>
-        <p>After the block is XORed in, <strong>Keccak-f[1600]</strong> permutes all 25 lanes through 24 rounds. Each round has the same five moves, with a different round constant at the end: <strong>θ</strong> mixes in neighboring columns’ parities, <strong>ρ</strong> rotates the bits within each lane, <strong>π</strong> moves the lanes around, <strong>χ</strong> mixes each row nonlinearly, and <strong>ι</strong> XORs a round constant into lane <code>(0, 0)</code>.</p>
+        <p>Go back to block one and switch the grid from <strong>After XOR</strong> to <strong>After θ (theta)</strong>. At first the last eight lanes are still zero, no matter what the message was. One step later they need not be. That’s the difference between putting bytes through the window and mixing the whole state.</p>
+        <p>Now look at the second block’s <strong>Before XOR</strong>. If every block started over, this grid would be all zeros. Instead it matches block one’s <strong>After round 24</strong>, lane for lane. It’s the handoff from the toy chain again: the first block is gone, but what it did is still here.</p>
         <div class="explorable" id="state-panel" hidden>
           <h4 id="state-heading" tabindex="-1">State for the selected block</h4>
           <div class="control-row">
@@ -117,8 +133,22 @@
           </div>
         </div>
 
-        <h3>Read the first 32 bytes</h3>
-        <p>Take lanes <code>(0, 0)</code> through <code>(3, 0)</code> from the last round of the last block. Read each lane least-significant byte first, in the same byte order used to absorb. Put those four groups together and you have the digest.</p>
+        <details>
+          <summary>Pull apart one round</summary>
+          <p>Compare <strong>After ρ (rho)</strong> to <strong>After π (pi)</strong>. Pick an easy-to-spot lane value at <code>(1, 0)</code>. After π, it should be at <code>(0, 2)</code>, unchanged. Now compare χ to ι: only lane <code>(0, 0)</code> changes. What looks like one big stir is five moves you can distinguish in the grid:</p>
+          <ul>
+            <li><strong>θ:</strong> XOR together the five lanes in each column, then use the neighboring columns’ results to change every lane in that column.</li>
+            <li><strong>ρ:</strong> rotate the bits within each lane by a fixed offset for its position.</li>
+            <li><strong>π:</strong> move each rotated lane to another position, without changing its bits.</li>
+            <li><strong>χ:</strong> change each lane using two neighbors in its row. The bitwise AND in this step makes it nonlinear.</li>
+            <li><strong>ι:</strong> XOR this round’s constant into <code>(0, 0)</code>.</li>
+          </ul>
+          <p>Those five moves, repeated for 24 rounds with different round constants, are <strong>Keccak-f[1600]</strong>. XORing a block into the rate and then running the permutation is one <strong>absorb</strong> step.</p>
+        </details>
+
+        <h3>Find the digest in the grid</h3>
+        <p>We started with a 32-byte answer. Is there one more mixing step to make it? Use <strong>Inspect the final state</strong> below. It jumps to the last round of the last block and outlines four lanes. Compare the rightmost byte of <code>(0, 0)</code> in the grid with the leftmost byte of the digest: they match. The lane is shown as a number, but its bytes come out least-significant first, just as they went in.</p>
+        <p>Four lanes at eight bytes each already give us 32 bytes. This read is the <strong>squeeze</strong>. A sponge could permute again after reading a full window to keep producing output; Keccak-256 doesn’t even need the whole first window.</p>
         <div class="explorable" id="digest-panel" hidden>
           <p><strong>Keccak-256 digest</strong><br><code class="digest" id="digest"></code></p>
           <ul class="squeeze-lanes" id="squeeze-lanes" aria-label="Output bytes grouped by lane"></ul>

@@ -14,7 +14,8 @@ const examples = {
   empty: '',
   unicode: 'café ☕',
   'one-left': 'a'.repeat(135),
-  'two-blocks': '0123456789abcdef'.repeat(10),
+  full: 'a'.repeat(136),
+  'one-over': 'a'.repeat(137),
 };
 
 const stages = [
@@ -200,23 +201,31 @@ function selectBlock(index) {
   renderSnapshot();
 }
 
-function renderMessage(reset = false) {
+function renderMessage() {
   trace = traceKeccak256(message.value.slice(0, message.maxLength));
   const blockCount = trace.blocks.length;
-  const index = reset ? 0 : Math.max(0, Math.min(blockControl.selectedIndex, blockCount - 1));
+  // Keep the current block and snapshot when comparing messages, if possible.
+  const index = Math.max(0, Math.min(blockControl.selectedIndex, blockCount - 1));
   announce('message-size',
     `${trace.bytes.length} UTF-8 ${trace.bytes.length === 1 ? 'byte' : 'bytes'} → ${blockCount} padded ${blockCount === 1 ? 'block' : 'blocks'}.`);
   blockControl.replaceChildren(...trace.blocks.map((_, i) => new Option(`Block ${i + 1} of ${blockCount}`, i)));
-  if (reset) snapshot.selectedIndex = absorbedStage;
   selectBlock(index);
   renderDigest();
 }
+
+const probeMessage = byId('probe-message');
+function renderProbe() {
+  byId('probe-digest').textContent = traceKeccak256(probeMessage.value).digest;
+}
+probeMessage.addEventListener('change', renderProbe);
+renderProbe();
+byId('digest-probe').hidden = false;
 
 message.addEventListener('input', () => renderMessage());
 for (const button of document.querySelectorAll('[data-example]')) {
   button.addEventListener('click', () => {
     message.value = examples[button.dataset.example];
-    renderMessage(true);
+    renderMessage();
   });
 }
 blockControl.addEventListener('change', () => selectBlock(blockControl.selectedIndex));
